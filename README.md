@@ -1,0 +1,85 @@
+# A.L.E.X. — Asistente Local Ético de eXecución
+
+> **Recuerda con procedencia, razona con honestidad y actúa bajo tu control.**
+
+Asistente personal **local primero, gratuito por defecto y supervisado por una persona**. A.L.E.X. es un proyecto independiente: no contiene ni sustituye al proyecto Open Browser.
+
+## Estado real
+
+### Implementado y verificado
+
+- Orquestador secuencial con estados y tareas persistentes en SQLite.
+- Matriz de autonomía A0–A5; A5 está bloqueado en V1.
+- Aprobaciones `once`/`reject`, vinculadas a tarea, parámetros y destino exactos; caducan y no pueden reutilizarse.
+- Creación de archivos nuevos dentro del workspace y modificación de existentes con aprobación.
+- Confinamiento de rutas, bloqueo de path traversal y symlinks de escape.
+- Checkpoints antes de sobrescribir y verificación del resultado contra disco.
+- Journal JSONL durable con redacción de contenido sensible; **no se anuncia como inmutable**.
+- Parada persistente, reanudación explícita y recuperación sin repetir automáticamente tareas interrumpidas.
+- Memoria SQLite/FTS5 con cinco tipos, procedencia, correcciones, búsqueda, exportación y borrado mediante API.
+- Pruebas automatizadas con `unittest`, sin dependencias externas.
+
+### Todavía no implementado
+
+- Conversación con un modelo de IA.
+- API FastAPI, interfaz gráfica, voz continua y wake word.
+- Navegador, correo, calendario, mensajería o control de aplicaciones.
+- Agentes con roles, modelos locales y enrutador de modelos.
+- Scheduler, operaciones externas y acciones A5.
+
+La CLI actual **no finge ser un chatbot**: demuestra el núcleo de ejecución supervisada sobre el que se añadirán esas capacidades.
+
+## Coste y recursos
+
+- Python 3.12 y biblioteca estándar para el núcleo.
+- SQLite + FTS5; sin base vectorial ni servicios de memoria de pago.
+- Sin Docker ni infraestructura obligatoria en la nube.
+- Ejecución secuencial para un iMac con 8 GB de RAM.
+- Modelos locales pequeños, voz local y API visual se evaluarán en fases posteriores. Ningún servicio externo se dará por gratuito sin comprobarlo.
+
+## Ejecutar la demo
+
+No requiere instalar paquetes:
+
+```bash
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace .alex/demo-workspace demo
+```
+
+La demo crea un archivo, pide aprobación para modificarlo, verifica el cambio, vuelve a pedir permiso para una segunda modificación y comprueba que el rechazo no altera el contenido.
+
+## Pruebas
+
+```bash
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+## Uso básico
+
+```bash
+# Crear un archivo nuevo dentro del workspace autorizado
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . create nota.txt --content "hola"
+
+# La modificación devuelve awaiting_approval y un task_id
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . overwrite nota.txt --content "nuevo texto"
+
+# Aprobar solo esa acción o rechazarla
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . approve TASK_ID
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . reject TASK_ID
+
+# Detener/reanudar; la parada persiste entre procesos
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . stop
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . resume
+```
+
+Los datos de ejecución se guardan en `.alex/`, ignorado por Git. No introduzcas credenciales en comandos, prompts, archivos de prueba o journals.
+
+## Documentos
+
+- `JARVIS.md`: contrato conceptual original.
+- `JARVIS_MASTER_SPECIFICATION_V1.md`: arquitectura, controles, fases y criterios de aceptación.
+- `docs/COMMAND_LAYER_SPEC.md`: diseño de la siguiente capa de comandos controlados.
+- `AGENTS.md`: reglas obligatorias para quien desarrolle el proyecto.
+
+## Licencia
+
+MIT. Consulta `LICENSE`.

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alex-jarvis"
+version = "0.1.0"
+description = "A.L.E.X. — Asistente Local Ético de eXecución, supervisado y verificable."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Edison Rodriguez" }]
+dependencies = []
+
+[project.optional-dependencies]
+api = [
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.30,<1",
+]
+dev = [
+  "pytest>=8,<9",
+]
+
+[project.scripts]
+alex = "alex_jarvis.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+alex_jarvis = ["py.typed"]

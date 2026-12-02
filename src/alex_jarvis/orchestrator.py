@@ -5,10 +5,11 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from .contracts import Action, Decision, Task, TaskState
+from .contracts import Action, ActionKind, Decision, Task, TaskState
 from .journal import RunJournal
 from .policy import ApprovalLedger, PolicyEngine
 from .task_store import TaskStore
+from .tools.commands.runner import CommandRunner
 from .tools.files import WorkspaceFileTool
 
 
@@ -20,6 +21,7 @@ class Orchestrator:
         *,
         policy: PolicyEngine | None = None,
         approvals: ApprovalLedger | None = None,
+        commands: CommandRunner | None = None,
     ) -> None:
         self.workspace_root = Path(workspace_root).resolve()
         self.workspace_root.mkdir(parents=True, exist_ok=True)
@@ -32,6 +34,7 @@ class Orchestrator:
         self.files = WorkspaceFileTool(
             self.workspace_root, self.data_dir / "checkpoints"
         )
+        self.commands = commands or CommandRunner(self.workspace_root)
         self._lock = threading.RLock()
         self._stopped = threading.Event()
         if self.store.get_meta("stopped") == "1":
@@ -122,13 +125,19 @@ class Orchestrator:
         task.error = None
         self.store.save(task)
         self.journal.append(task.id, "execution.started")
-        result = self.files.execute(task.action)
+        tool = self.commands if task.action.kind == ActionKind.RUN_COMMAND else self.files
+        result = tool.execute(task.action)
         if not result.success:
-            return self._finish(task, TaskState.FAILED, result.error or "La herramienta falló.")
+            state = (
+                TaskState.CANCELLED
+                if self.stopped or result.output.get("cancelled")
+                else TaskState.FAILED
+            )
+            return self._finish(task, state, result.error or "La herramienta falló.")
 
         task.state = TaskState.VERIFYING
         self.store.save(task)
-        verification = self.files.verify(task.action)
+        verification = tool.verify(task.action)
         if not verification.success:
             return self._finish(
                 task,
@@ -143,10 +152,17 @@ class Orchestrator:
         }
         task.error = None
         self.store.save(task)
+        journal_output = result.output
+        if task.action.kind == ActionKind.RUN_COMMAND:
+            journal_output = {
+                key: value
+                for key, value in result.output.items()
+                if key not in {"stdout", "stderr"}
+            }
         self.journal.append(
             task.id,
             "execution.succeeded",
-            {"output": result.output, "verification": verification.evidence},
+            {"output": journal_output, "verification": verification.evidence},
         )
         return task
 
@@ -166,6 +182,7 @@ class Orchestrator:
     def stop(self) -> None:
         """Bloquea nuevas acciones y cancela las que aún no han empezado."""
         self._stopped.set()
+        self.commands.stop()
         self.store.set_meta("stopped", "1")
         self.journal.append(None, "control.stop_requested")
         with self._lock:
@@ -176,6 +193,7 @@ class Orchestrator:
     def resume(self) -> None:
         with self._lock:
             self.store.set_meta("stopped", "0")
+            self.commands.resume()
             self._stopped.clear()
             self.journal.append(None, "control.resumed")
 

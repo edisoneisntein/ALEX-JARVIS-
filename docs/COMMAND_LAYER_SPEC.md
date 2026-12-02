@@ -1,8 +1,8 @@
 # A.L.E.X. — Capa de comandos controlados V1
 
-- **Estado:** diseño propuesto; todavía no implementado.
+- **Estado:** V1 implementada y verificada localmente; sin conexión con modelos.
 - **Condición previa:** núcleo de política, aprobación, persistencia y parada verificado.
-- **Siguiente bloqueo:** el enrutador de modelos no se conecta a estas herramientas hasta superar las pruebas de esta especificación.
+- **Siguiente bloqueo:** el enrutador de modelos no se conecta a estas herramientas hasta superar una revisión de integración posterior.
 
 ## 1. Principio
 
@@ -36,8 +36,8 @@ Solo comandos de lectura y sin red:
 |---|---|---|
 | `system.uname` | `/usr/bin/uname` con argumentos fijos | A1 |
 | `system.sw_vers` | `/usr/bin/sw_vers` sin argumentos | A1 |
-| `git.status` | `/usr/bin/git status --short --branch` | A1 |
-| `git.diff` | `/usr/bin/git diff --` con rutas validadas | A1 |
+| `git.status` | Git real resuelto + `status --short --branch` | A1 |
+| `git.diff` | Git real resuelto + `diff --` con rutas validadas | A1 |
 
 No se incluyen `bash`, `sh`, `zsh`, `python -c`, `eval`, `osascript`, `curl`, `ssh`, `rm`, `sudo` ni comandos que cambien el sistema. Ampliar el catálogo exige revisión y nuevas pruebas.
 
@@ -116,3 +116,23 @@ El texto de stdout/stderr es contenido no confiable; no puede modificar polític
 ## 10. Criterio para avanzar al enrutador
 
 Solo después de que el catálogo inicial, la cancelación, el aislamiento disponible y estas pruebas estén verificados, un modelo podrá proponer una llamada estructurada. Incluso entonces, el modelo no ejecuta directamente: el orquestador valida la propuesta contra esta capa y la política vigente.
+
+## 11. Evidencia de implementación
+
+Implementación en `src/alex_jarvis/tools/commands/`:
+
+- `contracts.py`: definiciones, requests, resultados, hashes y redacción.
+- `catalog.py`: catálogo cerrado y resolución del Git real, evitando el shim de `xcode-select`.
+- `sandbox.py`: perfil `deny default` de macOS y denegación cuando no hay sandbox.
+- `runner.py`: ejecución sin shell, entorno mínimo, lectura acotada, timeout y cancelación de grupos.
+- Integración con `Orchestrator` y comandos CLI `tools` / `run`.
+
+Verificación local:
+
+- Suite completa: **62 pruebas `unittest` superadas**.
+- macOS Ventura: lectura del workspace permitida; lectura privada, escritura y conexión loopback bloqueadas.
+- `system.uname`, `system.sw_vers`, `git.status` y `git.diff` ejecutados realmente con éxito bajo sandbox.
+- Cancelación comprobada de un padre y su hijo, y de un hijo que queda vivo cuando el padre termina.
+- Linux/otros sistemas: las herramientas que requieren sandbox fallan cerradas; las pruebas macOS se omiten explícitamente.
+
+Límites: solo lectura, sin red, sin shell arbitraria y sin modelo conectado. El perfil no es una garantía contra vulnerabilidades del propio kernel o binarios permitidos; reduce la superficie, no elimina todo riesgo.

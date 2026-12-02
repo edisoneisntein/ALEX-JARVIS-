@@ -37,7 +37,12 @@ def build_parser() -> argparse.ArgumentParser:
         command = sub.add_parser(name)
         command.add_argument("task_id")
 
-    for name in ("stop", "resume", "demo"):
+    run = sub.add_parser("run", help="Ejecutar una herramienta del catálogo, nunca una shell.")
+    run.add_argument("tool_id")
+    run.add_argument("args", nargs="*")
+    run.add_argument("--cwd", default=".")
+
+    for name in ("stop", "resume", "demo", "tools"):
         sub.add_parser(name)
     return parser
 
@@ -92,6 +97,20 @@ def main(argv: list[str] | None = None) -> int:
             task = alex.decide(args.task_id, "once" if args.command == "approve" else "reject")
             print_task(task)
             return 0 if task.state in {TaskState.SUCCEEDED, TaskState.BLOCKED} else 1
+        if args.command == "run":
+            task = alex.submit(
+                Action(
+                    ActionKind.RUN_COMMAND,
+                    "comando del catálogo",
+                    {"tool_id": args.tool_id, "args": args.args, "cwd": args.cwd},
+                )
+            )
+            print_task(task)
+            return 0 if task.state == TaskState.SUCCEEDED else 1
+        if args.command == "tools":
+            for definition in alex.commands.catalog.list():
+                print(f"{definition.tool_id}\t{definition.executable}")
+            return 0
         if args.command == "stop":
             alex.stop()
             print("ALEX detenido: nuevas acciones bloqueadas.")

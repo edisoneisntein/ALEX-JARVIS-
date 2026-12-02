@@ -17,6 +17,9 @@ Asistente personal **local primero, gratuito por defecto y supervisado por una p
 - Journal JSONL durable con redacción de contenido sensible; **no se anuncia como inmutable**.
 - Parada persistente, reanudación explícita y recuperación sin repetir automáticamente tareas interrumpidas.
 - Memoria SQLite/FTS5 con cinco tipos, procedencia, correcciones, búsqueda, exportación y borrado mediante API.
+- Catálogo cerrado `system.uname`, `system.sw_vers`, `git.status` y `git.diff`, sin shell ni red.
+- Sandbox macOS verificado: lectura limitada, escritura y red bloqueadas; otros sistemas deniegan herramientas que lo requieran.
+- Procesos con entorno limpio, salida acotada, timeout y cancelación del grupo completo, incluidos descendientes abandonados.
 - Pruebas automatizadas con `unittest`, sin dependencias externas.
 
 ### Todavía no implementado
@@ -65,6 +68,11 @@ PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . overwrite nota.txt --con
 # Aprobar solo esa acción o rechazarla
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . approve TASK_ID
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . reject TASK_ID
+
+# Catálogo y comandos controlados (sin shell)
+PYTHONPATH=src python3 -m alex_jarvis.cli tools
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . run system.uname
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . run git.diff README.md
 
 # Detener/reanudar; la parada persiste entre procesos
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . stop

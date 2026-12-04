@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-02",
+  "hardware": "iMac18,2 / i5-7500 / 8 GB RAM",
+  "provider": "ollama",
+  "model": "llama3.2:1b",
+  "model_already_installed": true,
+  "download_performed": false,
+  "cold_start": {
+    "response_status": "active",
+    "text_received": "Lo siento, pero no puedo cumpl",
+    "total_ms": 38471,
+    "ttft_ms": 37997,
+    "tokens": 8,
+    "tokens_per_second": 11.786198361718426,
+    "rss_note": "Se muestreó el PID principal de Ollama, no llama-server; RSS descartado como medida de inferencia."
+  },
+  "warm_start": {
+    "response_status": "active",
+    "text_received": "OK.",
+    "total_ms": 775,
+    "ttft_ms": 509,
+    "tokens": 3,
+    "tokens_per_second": 11.31017010495838,
+    "peak_rss_bytes": 1464410112,
+    "rss_process": "/Applications/Ollama.app/Contents/Resources/llama-server"
+  },
+  "verification": "not_verified",
+  "verification_reasons": [
+    "estabilidad prolongada no evaluada"
+  ],
+  "notes": [
+    "Los smokes demuestran adaptador y medición, no calidad general ni estabilidad térmica.",
+    "La primera salida quedó incompleta y no siguió la instrucción; la segunda respondió OK.",
+    "No se ejecutaron modelos en paralelo ni descargas."
+  ]
+}

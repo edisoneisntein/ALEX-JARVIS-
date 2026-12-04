@@ -224,7 +224,7 @@ Clasificaciones: `PUBLIC`, `INTERNAL`, `PERSONAL`, `CONFIDENTIAL`, `SECRET`, `LO
 
 ---
 
-## 10. Modelos y agentes — fases posteriores
+## 10. Modelos y agentes — Fase 5 implementada
 
 - **Motor principal:** interpreta y planifica cuando se conecte un modelo.
 - **Motor secundario:** revisión opcional de tareas complejas.
@@ -250,7 +250,10 @@ src/alex_jarvis/
   orchestrator.py    # ciclo supervisado
   tools/files.py     # escritura confinada y checkpoints
   tools/commands/    # catálogo, contratos, sandbox y procesos
-  cli.py             # demo, control y catálogo de comandos
+  router.py          # proveedores, consentimiento y modo offline
+  roles.py           # Coordinador y Auditor lógicos
+  metrics.py         # RSS, TTFT, tokens/s y veredictos
+  cli.py             # demo, control, comandos y propuestas IA
 tests/
   test_policy.py
   test_memory.py
@@ -272,7 +275,7 @@ Hardware, Python, SQLite/FTS5 y TTS nativo comprobados. FileVault documentado co
 
 **Implementada y verificada localmente:** acciones, tareas, política, aprobación/rechazo, archivos, verificación, journal, parada y recuperación.
 
-Evidencia actual: 62 pruebas `unittest` superadas y demo CLI con contenido final comprobado. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
+Evidencia actual: 87 pruebas `unittest` superadas y demo CLI con contenido final comprobado. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
 
 ### Fase 2 — Memoria persistente
 
@@ -288,7 +291,7 @@ Sandbox de lectura, bloqueo de red y cancelación de procesos implementados para
 
 ### Fase 5 — Modelos y roles
 
-Enrutador, investigación con fuentes y auditor capaz de rechazar. Sin varios modelos simultáneos por defecto.
+**Implementada:** router offline por defecto, Ollama con streaming, adaptador remoto con consentimiento, Coordinador sin ejecución directa y Auditor determinista. Smoke real con `llama3.2:1b`; permanece `NOT_VERIFIED` por falta de estabilidad prolongada. Pendiente: conversación multi-turno e investigación con fuentes.
 
 ### Fase 6 — Voz y percepción
 
@@ -342,7 +345,7 @@ Antes de herramientas externas se añadirán: SSRF/egress, restauración de back
 
 ## 15. Límites actuales explícitos
 
-- No hay chat con modelo de IA.
+- No hay chat general multi-turno integrado en el orquestador; `propose` genera una `Action` sin ejecutarla.
 - No hay API ni interfaz gráfica.
 - No hay herramientas de red, borrado de archivos, shell arbitraria o control de aplicaciones; solo el catálogo de lectura documentado.
 - La aprobación se conserva en memoria durante la operación de decisión; las tareas pendientes sí persisten.
@@ -350,6 +353,6 @@ Antes de herramientas externas se añadirán: SSRF/egress, restauración de back
 - El sandbox está verificado en macOS Ventura; en sistemas sin soporte, las herramientas que lo requieren se deniegan.
 - El journal no es inmutable y la base no está cifrada.
 - La memoria no tiene autenticación, embeddings ni borrado forense garantizado.
-- No se ha medido rendimiento con modelos locales o voz continua.
+- Hay smoke de `llama3.2:1b` con RSS, TTFT y tokens/s, pero no prueba prolongada de estabilidad ni verificación de calidad general; voz continua sin medir.
 
 Estos límites no se ocultarán detrás de texto promocional o indicadores de «protección activa».

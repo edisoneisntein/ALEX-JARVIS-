@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
-from .contracts import Action, ActionKind, Task, TaskState
+from .contracts import Action, ActionKind, DataClassification, Task, TaskState
 from .orchestrator import Orchestrator
+from .roles import CoordinatorRole
+from .router import ModelRouter, OllamaProvider, OpenAICompatibleProvider, RemoteConsent
 
 
 def public_task(task: Task) -> dict[str, object]:
@@ -21,6 +24,55 @@ def public_task(task: Task) -> dict[str, object]:
 
 def print_task(task: Task) -> None:
     print(json.dumps(public_task(task), ensure_ascii=False, indent=2))
+
+
+def add_model_options(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--provider",
+        choices=("offline", "ollama", "remote"),
+        default=os.environ.get("ALEX_MODEL_MODE", "offline"),
+    )
+    parser.add_argument("--model", default=os.environ.get("ALEX_MODEL_NAME"))
+    parser.add_argument(
+        "--ollama-url",
+        default=os.environ.get("ALEX_OLLAMA_URL", "http://127.0.0.1:11434"),
+    )
+    parser.add_argument("--remote-url", default=os.environ.get("ALEX_REMOTE_URL"))
+    parser.add_argument("--api-key-env", default=os.environ.get("ALEX_REMOTE_API_KEY_ENV"))
+    parser.add_argument("--remote-consent", action="store_true")
+    parser.add_argument(
+        "--classification",
+        choices=tuple(item.value for item in DataClassification),
+        default=DataClassification.LOCAL_ONLY.value,
+    )
+
+
+def router_from_args(args: argparse.Namespace) -> ModelRouter:
+    if args.provider == "offline":
+        return ModelRouter.offline()
+    if not args.model:
+        raise ValueError("Debes indicar --model o ALEX_MODEL_NAME.")
+    if args.provider == "ollama":
+        return ModelRouter(OllamaProvider(args.model, base_url=args.ollama_url))
+    if not args.remote_url or not args.api_key_env:
+        raise ValueError("El remoto requiere --remote-url y --api-key-env.")
+    if not args.remote_consent:
+        raise ValueError("El remoto requiere consentimiento explícito con --remote-consent.")
+    classification = DataClassification(args.classification)
+    consent = RemoteConsent(
+        True,
+        args.remote_url,
+        frozenset({classification}),
+    )
+    return ModelRouter(
+        OpenAICompatibleProvider(
+            args.model,
+            base_url=args.remote_url,
+            api_key_env=args.api_key_env,
+            consent=consent,
+            allow_insecure_loopback=True,
+        )
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -37,8 +89,19 @@ def build_parser() -> argparse.ArgumentParser:
         command = sub.add_parser(name)
         command.add_argument("task_id")
 
-    for name in ("stop", "resume", "demo"):
+    run = sub.add_parser("run", help="Ejecutar una herramienta del catálogo, nunca una shell.")
+    run.add_argument("tool_id")
+    run.add_argument("args", nargs="*")
+    run.add_argument("--cwd", default=".")
+
+    for name in ("stop", "resume", "demo", "tools"):
         sub.add_parser(name)
+
+    status = sub.add_parser("ai-status", help="Estado del proveedor de IA, sin generar texto.")
+    add_model_options(status)
+    propose = sub.add_parser("propose", help="Proponer una Action sin ejecutarla.")
+    propose.add_argument("intention")
+    add_model_options(propose)
     return parser
 
 
@@ -92,6 +155,53 @@ def main(argv: list[str] | None = None) -> int:
             task = alex.decide(args.task_id, "once" if args.command == "approve" else "reject")
             print_task(task)
             return 0 if task.state in {TaskState.SUCCEEDED, TaskState.BLOCKED} else 1
+        if args.command == "run":
+            task = alex.submit(
+                Action(
+                    ActionKind.RUN_COMMAND,
+                    "comando del catálogo",
+                    {"tool_id": args.tool_id, "args": args.args, "cwd": args.cwd},
+                )
+            )
+            print_task(task)
+            return 0 if task.state == TaskState.SUCCEEDED else 1
+        if args.command == "tools":
+            for definition in alex.commands.catalog.list():
+                print(f"{definition.tool_id}\t{definition.executable}")
+            return 0
+        if args.command in {"ai-status", "propose"}:
+            try:
+                router = router_from_args(args)
+            except ValueError as error:
+                print(json.dumps({"active": False, "error": str(error)}, ensure_ascii=False))
+                return 2
+        if args.command == "ai-status":
+            if router.provider is None:
+                print(json.dumps({"active": False, "status": "offline", "message": "Síntesis por IA no activa."}, ensure_ascii=False))
+            else:
+                available = router.provider.is_available()
+                print(json.dumps({
+                    "active": available,
+                    "status": "available" if available else "unavailable",
+                    "provider": router.provider.provider_id,
+                    "destination": router.provider.destination,
+                    "model": router.provider.model,
+                }, ensure_ascii=False))
+            return 0
+        if args.command == "propose":
+            result = CoordinatorRole(router).propose(
+                args.intention,
+                data_classification=DataClassification(args.classification),
+            )
+            payload = {
+                "active": result.active,
+                "error": result.error,
+                "response": result.response.to_public_dict() if result.response else None,
+                "proposal": Task(action=result.action).to_dict()["action"] if result.action else None,
+                "executed": False,
+            }
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+            return 0 if result.active else 1
         if args.command == "stop":
             alex.stop()
             print("ALEX detenido: nuevas acciones bloqueadas.")

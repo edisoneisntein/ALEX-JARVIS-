@@ -30,6 +30,7 @@ class ActionKind(str, Enum):
     DELETE_FILE = "file.delete"
     SEND_EXTERNAL = "external.send"
     IRREVERSIBLE = "external.irreversible"
+    RUN_COMMAND = "command.run"
 
 
 class AutonomyLevel(int, Enum):

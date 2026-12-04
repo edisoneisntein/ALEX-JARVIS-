@@ -108,6 +108,7 @@ Orquestador secuencial
   ├── TaskStore (SQLite)
   ├── RunJournal (JSONL redactado)
   ├── WorkspaceFileTool
+  ├── CommandRunner + catálogo + sandbox macOS
   └── MemoryStore (SQLite + FTS5)
 
 Futuro, sin implementar todavía:
@@ -126,6 +127,7 @@ Responsabilidades:
 - **TaskStore:** conserva tareas, estado y parada entre procesos; marca ejecuciones interrumpidas sin repetirlas.
 - **RunJournal:** evidencia append-only por convención, no inmutable; redacta claves sensibles y contenido.
 - **WorkspaceFileTool:** confina rutas, escribe, crea checkpoints y relee desde disco.
+- **CommandRunner:** ejecuta solo el catálogo permitido, sin shell, con entorno mínimo, sandbox, límites y cancelación de grupos.
 - **MemoryStore:** mantiene memoria local, procedencia, historial, búsqueda y borrado.
 
 ---
@@ -222,7 +224,7 @@ Clasificaciones: `PUBLIC`, `INTERNAL`, `PERSONAL`, `CONFIDENTIAL`, `SECRET`, `LO
 
 ---
 
-## 10. Modelos y agentes — fases posteriores
+## 10. Modelos y agentes — Fase 5 implementada
 
 - **Motor principal:** interpreta y planifica cuando se conecte un modelo.
 - **Motor secundario:** revisión opcional de tareas complejas.
@@ -247,7 +249,11 @@ src/alex_jarvis/
   journal.py         # evidencia JSONL redactada
   orchestrator.py    # ciclo supervisado
   tools/files.py     # escritura confinada y checkpoints
-  cli.py             # demo y control local
+  tools/commands/    # catálogo, contratos, sandbox y procesos
+  router.py          # proveedores, consentimiento y modo offline
+  roles.py           # Coordinador y Auditor lógicos
+  metrics.py         # RSS, TTFT, tokens/s y veredictos
+  cli.py             # demo, control, comandos y propuestas IA
 tests/
   test_policy.py
   test_memory.py
@@ -269,7 +275,7 @@ Hardware, Python, SQLite/FTS5 y TTS nativo comprobados. FileVault documentado co
 
 **Implementada y verificada localmente:** acciones, tareas, política, aprobación/rechazo, archivos, verificación, journal, parada y recuperación.
 
-Evidencia inicial: 35 pruebas `unittest` superadas y demo CLI con contenido final comprobado. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
+Evidencia actual: 87 pruebas `unittest` superadas y demo CLI con contenido final comprobado. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
 
 ### Fase 2 — Memoria persistente
 
@@ -277,15 +283,15 @@ Evidencia inicial: 35 pruebas `unittest` superadas y demo CLI con contenido fina
 
 ### Fase 3 — Seguridad ampliada
 
-Pruebas adversariales, sandbox de procesos, control de red, integridad de auditoría y recuperación de backups. No se ejecutan herramientas externas antes de esta fase.
+Sandbox de lectura, bloqueo de red y cancelación de procesos implementados para el catálogo inicial. Pendientes: integridad de auditoría, recuperación de backups y controles ampliados antes de herramientas de escritura o red.
 
 ### Fase 4 — Herramientas
 
-Archivos ampliados, investigación pública, navegador y sistema con contratos validados y aprobaciones.
+**Primera capa implementada:** `system.uname`, `system.sw_vers`, `git.status` y `git.diff`, sin shell ni red, con sandbox macOS y cancelación real. Pendientes: archivos ampliados, investigación pública, navegador y demás herramientas de sistema.
 
 ### Fase 5 — Modelos y roles
 
-Enrutador, investigación con fuentes y auditor capaz de rechazar. Sin varios modelos simultáneos por defecto.
+**Implementada:** router offline por defecto, Ollama con streaming, adaptador remoto con consentimiento, Coordinador sin ejecución directa y Auditor determinista. Smoke real con `llama3.2:1b`; permanece `NOT_VERIFIED` por falta de estabilidad prolongada. Pendiente: conversación multi-turno e investigación con fuentes.
 
 ### Fase 6 — Voz y percepción
 
@@ -317,8 +323,13 @@ La suite debe incluir y conservar pruebas de:
 10. Persistencia de journal y tareas tras reinicio.
 11. Memoria tras reabrir, corrección, búsqueda y exportación.
 12. Borrado sin fuga mediante API, búsqueda o exportación.
+13. Command injection tratada como argumento literal, sin shell.
+14. Sandbox bloqueando lectura privada, escritura y red en macOS; denegación sin sandbox en otros sistemas.
+15. Timeout, salida truncada, entorno sin secretos y cancelación del grupo completo.
+16. Git real bajo sandbox y journal sin `stdout`/`stderr`.
+17. Proceso hijo abandonado sin falso éxito.
 
-Antes de herramientas externas se añadirán: command injection, SSRF/egress, aislamiento de procesos, cancelación real, restauración de backup y restauración tras fallo a mitad de escritura.
+Antes de herramientas externas se añadirán: SSRF/egress, restauración de backup y restauración tras fallo a mitad de escritura.
 
 ---
 
@@ -334,13 +345,14 @@ Antes de herramientas externas se añadirán: command injection, SSRF/egress, ai
 
 ## 15. Límites actuales explícitos
 
-- No hay chat con modelo de IA.
+- No hay chat general multi-turno integrado en el orquestador; `propose` genera una `Action` sin ejecutarla.
 - No hay API ni interfaz gráfica.
-- No hay herramientas de red, borrado de archivos, shell o control de aplicaciones.
+- No hay herramientas de red, borrado de archivos, shell arbitraria o control de aplicaciones; solo el catálogo de lectura documentado.
 - La aprobación se conserva en memoria durante la operación de decisión; las tareas pendientes sí persisten.
-- La parada no mata todavía procesos externos de larga duración.
+- La parada cancela grupos del `CommandRunner`; no existe aún integración con otros procesos externos.
+- El sandbox está verificado en macOS Ventura; en sistemas sin soporte, las herramientas que lo requieren se deniegan.
 - El journal no es inmutable y la base no está cifrada.
 - La memoria no tiene autenticación, embeddings ni borrado forense garantizado.
-- No se ha medido rendimiento con modelos locales o voz continua.
+- Hay smoke de `llama3.2:1b` con RSS, TTFT y tokens/s, pero no prueba prolongada de estabilidad ni verificación de calidad general; voz continua sin medir.
 
 Estos límites no se ocultarán detrás de texto promocional o indicadores de «protección activa».

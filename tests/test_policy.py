@@ -32,6 +32,7 @@ class PolicyEngineTests(unittest.TestCase):
     def test_v1_autonomy_levels_and_decisions(self) -> None:
         cases = (
             (ActionKind.READ_FILE, AutonomyLevel.A0, Decision.ALLOW),
+            (ActionKind.RUN_COMMAND, AutonomyLevel.A1, Decision.ALLOW),
             (ActionKind.CREATE_FILE, AutonomyLevel.A2, Decision.ALLOW),
             (ActionKind.OVERWRITE_FILE, AutonomyLevel.A3, Decision.ASK),
             (ActionKind.DELETE_FILE, AutonomyLevel.A3, Decision.ASK),

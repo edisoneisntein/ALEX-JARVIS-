@@ -17,14 +17,20 @@ Asistente personal **local primero, gratuito por defecto y supervisado por una p
 - Journal JSONL durable con redacción de contenido sensible; **no se anuncia como inmutable**.
 - Parada persistente, reanudación explícita y recuperación sin repetir automáticamente tareas interrumpidas.
 - Memoria SQLite/FTS5 con cinco tipos, procedencia, correcciones, búsqueda, exportación y borrado mediante API.
+- Catálogo cerrado `system.uname`, `system.sw_vers`, `git.status` y `git.diff`, sin shell ni red.
+- Sandbox macOS verificado: lectura limitada, escritura y red bloqueadas; otros sistemas deniegan herramientas que lo requieran.
+- Procesos con entorno limpio, salida acotada, timeout y cancelación del grupo completo, incluidos descendientes abandonados.
+- `ModelRouter` offline por defecto, adaptador Ollama con streaming/TTFT y adaptador remoto OpenAI-compatible con consentimiento y bloqueo de datos sensibles.
+- Coordinador que propone `Action` JSON sin ejecutarla y Auditor que exige evidencia independiente.
+- Benchmarks con RSS, TTFT y tokens/s; la estabilidad prolongada nunca se presupone.
+- CLI `ai-status` y `propose`, sin ejecución automática de propuestas.
 - Pruebas automatizadas con `unittest`, sin dependencias externas.
 
 ### Todavía no implementado
 
-- Conversación con un modelo de IA.
+- Conversación general multi-turno y síntesis de IA integrada directamente en el orquestador.
 - API FastAPI, interfaz gráfica, voz continua y wake word.
 - Navegador, correo, calendario, mensajería o control de aplicaciones.
-- Agentes con roles, modelos locales y enrutador de modelos.
 - Scheduler, operaciones externas y acciones A5.
 
 La CLI actual **no finge ser un chatbot**: demuestra el núcleo de ejecución supervisada sobre el que se añadirán esas capacidades.
@@ -66,6 +72,18 @@ PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . overwrite nota.txt --con
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . approve TASK_ID
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . reject TASK_ID
 
+# Catálogo y comandos controlados (sin shell)
+PYTHONPATH=src python3 -m alex_jarvis.cli tools
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . run system.uname
+PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . run git.diff README.md
+
+# Estado de IA y propuesta sin ejecución (offline por defecto)
+PYTHONPATH=src python3 -m alex_jarvis.cli ai-status
+PYTHONPATH=src python3 -m alex_jarvis.cli propose "crea una nota"
+
+# Proveedor local explícito; no descarga modelos
+PYTHONPATH=src python3 -m alex_jarvis.cli ai-status --provider ollama --model llama3.2:1b
+
 # Detener/reanudar; la parada persiste entre procesos
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . stop
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . resume
@@ -77,7 +95,9 @@ Los datos de ejecución se guardan en `.alex/`, ignorado por Git. No introduzcas
 
 - `JARVIS.md`: contrato conceptual original.
 - `JARVIS_MASTER_SPECIFICATION_V1.md`: arquitectura, controles, fases y criterios de aceptación.
-- `docs/COMMAND_LAYER_SPEC.md`: diseño de la siguiente capa de comandos controlados.
+- `docs/COMMAND_LAYER_SPEC.md`: capa de comandos controlados.
+- `docs/MODEL_ROUTER_SPEC.md`: router, privacidad, roles y protocolo de medición.
+- `docs/BENCHMARKS.md`: resultados reales y límites de verificación de modelos.
 - `AGENTS.md`: reglas obligatorias para quien desarrolle el proyecto.
 
 ## Licencia

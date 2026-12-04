@@ -24,11 +24,12 @@ Asistente personal **local primero, gratuito por defecto y supervisado por una p
 - Coordinador que propone `Action` JSON sin ejecutarla y Auditor que exige evidencia independiente.
 - Benchmarks con RSS, TTFT y tokens/s; la estabilidad prolongada nunca se presupone.
 - CLI `ai-status` y `propose`, sin ejecución automática de propuestas.
+- `ConversationService`: intención → propuesta → política → aprobación → ejecución → auditoría → respuesta, disponible con `act`.
 - Pruebas automatizadas con `unittest`, sin dependencias externas.
 
 ### Todavía no implementado
 
-- Conversación general multi-turno y síntesis de IA integrada directamente en el orquestador.
+- Conversación general multi-turno con memoria inyectada automáticamente y respuesta generada tras la auditoría.
 - API FastAPI, interfaz gráfica, voz continua y wake word.
 - Navegador, correo, calendario, mensajería o control de aplicaciones.
 - Scheduler, operaciones externas y acciones A5.
@@ -84,6 +85,11 @@ PYTHONPATH=src python3 -m alex_jarvis.cli propose "crea una nota"
 # Proveedor local explícito; no descarga modelos
 PYTHONPATH=src python3 -m alex_jarvis.cli ai-status --provider ollama --model llama3.2:1b
 
+# Ciclo completo propuesta → política → ejecución → auditoría
+PYTHONPATH=src python3 -m alex_jarvis.cli act "Crea nota.txt con contenido HOLA" --provider ollama --model llama3.2:1b
+PYTHONPATH=src python3 -m alex_jarvis.cli approve TASK_ID
+PYTHONPATH=src python3 -m alex_jarvis.cli reject TASK_ID
+
 # Detener/reanudar; la parada persiste entre procesos
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . stop
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . resume
@@ -98,6 +104,7 @@ Los datos de ejecución se guardan en `.alex/`, ignorado por Git. No introduzcas
 - `docs/COMMAND_LAYER_SPEC.md`: capa de comandos controlados.
 - `docs/MODEL_ROUTER_SPEC.md`: router, privacidad, roles y protocolo de medición.
 - `docs/BENCHMARKS.md`: resultados reales y límites de verificación de modelos.
+- `docs/CONVERSATION_LOOP.md`: ciclo conversacional supervisado y evidencia real.
 - `AGENTS.md`: reglas obligatorias para quien desarrolle el proyecto.
 
 ## Licencia

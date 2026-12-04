@@ -252,6 +252,7 @@ src/alex_jarvis/
   tools/commands/    # catálogo, contratos, sandbox y procesos
   router.py          # proveedores, consentimiento y modo offline
   roles.py           # Coordinador y Auditor lógicos
+  conversation.py    # ciclo intención → acción → auditoría
   metrics.py         # RSS, TTFT, tokens/s y veredictos
   cli.py             # demo, control, comandos y propuestas IA
 tests/
@@ -275,7 +276,7 @@ Hardware, Python, SQLite/FTS5 y TTS nativo comprobados. FileVault documentado co
 
 **Implementada y verificada localmente:** acciones, tareas, política, aprobación/rechazo, archivos, verificación, journal, parada y recuperación.
 
-Evidencia actual: 87 pruebas `unittest` superadas y demo CLI con contenido final comprobado. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
+Evidencia actual: 98 pruebas `unittest` superadas, demo CLI y flujo real con `llama3.2:1b` que creó y verificó `prueba-alex.txt`. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
 
 ### Fase 2 — Memoria persistente
 
@@ -291,7 +292,7 @@ Sandbox de lectura, bloqueo de red y cancelación de procesos implementados para
 
 ### Fase 5 — Modelos y roles
 
-**Implementada:** router offline por defecto, Ollama con streaming, adaptador remoto con consentimiento, Coordinador sin ejecución directa y Auditor determinista. Smoke real con `llama3.2:1b`; permanece `NOT_VERIFIED` por falta de estabilidad prolongada. Pendiente: conversación multi-turno e investigación con fuentes.
+**Implementada:** router offline por defecto, Ollama con streaming, adaptador remoto con consentimiento, Coordinador sin ejecución directa, Auditor determinista y `ConversationService` para el ciclo one-shot completo. Flujo real con `llama3.2:1b` verificado contra disco; el modelo permanece `NOT_VERIFIED` por estabilidad. Pendiente: conversación multi-turno, memoria inyectada e investigación con fuentes.
 
 ### Fase 6 — Voz y percepción
 
@@ -328,6 +329,9 @@ La suite debe incluir y conservar pruebas de:
 15. Timeout, salida truncada, entorno sin secretos y cancelación del grupo completo.
 16. Git real bajo sandbox y journal sin `stdout`/`stderr`.
 17. Proceso hijo abandonado sin falso éxito.
+18. Ciclo `act` completo: creación verificada, aprobación/rechazo y auditoría.
+19. Propuesta semánticamente inválida o traversal bloqueada antes de ejecutar.
+20. Manipulación del archivo detectada por el Auditor.
 
 Antes de herramientas externas se añadirán: SSRF/egress, restauración de backup y restauración tras fallo a mitad de escritura.
 
@@ -345,7 +349,7 @@ Antes de herramientas externas se añadirán: SSRF/egress, restauración de back
 
 ## 15. Límites actuales explícitos
 
-- No hay chat general multi-turno integrado en el orquestador; `propose` genera una `Action` sin ejecutarla.
+- `act` cierra un ciclo one-shot, pero no hay memoria conversacional multi-turno ni respuesta generada posterior a la auditoría.
 - No hay API ni interfaz gráfica.
 - No hay herramientas de red, borrado de archivos, shell arbitraria o control de aplicaciones; solo el catálogo de lectura documentado.
 - La aprobación se conserva en memoria durante la operación de decisión; las tareas pendientes sí persisten.

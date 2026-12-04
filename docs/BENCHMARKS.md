@@ -25,6 +25,17 @@
 
 Datos estructurados: `benchmarks/llama3.2-1b-smoke.json`.
 
+## Flujo conversacional real — 2026-12-04
+
+`llama3.2:1b` completó una petición de creación de archivo mediante `ConversationService`: propuesta JSON, ejecución y auditoría. El archivo leído contiene exactamente `HOLA_ALEX`.
+
+- TTFT: 3.035 ms.
+- Total: 8.096 ms.
+- Tokens: 79 a 15,55 tokens/s.
+- Evidencia: `benchmarks/llama3.2-1b-conversation-e2e.json`.
+
+Un intento anterior con esquema ambiguo fue bloqueado correctamente por usar `dest` y omitir `content`; se reforzó la validación semántica. El flujo está verificado, pero el modelo sigue `NOT_VERIFIED` para calidad general y estabilidad prolongada.
+
 ## Pendiente para cambiar de estado
 
 - Observación de al menos 300 segundos con el sistema operativo usable y sin swapping que degrade la sesión.

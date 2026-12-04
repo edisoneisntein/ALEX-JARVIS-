@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 
 from .contracts import Action, ActionKind, DataClassification, Task, TaskState
+from .conversation import ConversationService, ConversationStatus
 from .orchestrator import Orchestrator
 from .roles import CoordinatorRole
 from .router import ModelRouter, OllamaProvider, OpenAICompatibleProvider, RemoteConsent
@@ -102,6 +103,9 @@ def build_parser() -> argparse.ArgumentParser:
     propose = sub.add_parser("propose", help="Proponer una Action sin ejecutarla.")
     propose.add_argument("intention")
     add_model_options(propose)
+    act = sub.add_parser("act", help="Proponer, autorizar, ejecutar y auditar una acción.")
+    act.add_argument("intention")
+    add_model_options(act)
     return parser
 
 
@@ -152,9 +156,12 @@ def main(argv: list[str] | None = None) -> int:
             print_task(task)
             return 0 if task.state in {TaskState.SUCCEEDED, TaskState.AWAITING_APPROVAL} else 1
         if args.command in {"approve", "reject"}:
-            task = alex.decide(args.task_id, "once" if args.command == "approve" else "reject")
-            print_task(task)
-            return 0 if task.state in {TaskState.SUCCEEDED, TaskState.BLOCKED} else 1
+            result = ConversationService(ModelRouter.offline(), alex).decide(
+                args.task_id,
+                "once" if args.command == "approve" else "reject",
+            )
+            print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0 if result.status in {ConversationStatus.COMPLETED, ConversationStatus.BLOCKED} else 1
         if args.command == "run":
             task = alex.submit(
                 Action(
@@ -169,12 +176,19 @@ def main(argv: list[str] | None = None) -> int:
             for definition in alex.commands.catalog.list():
                 print(f"{definition.tool_id}\t{definition.executable}")
             return 0
-        if args.command in {"ai-status", "propose"}:
+        if args.command in {"ai-status", "propose", "act"}:
             try:
                 router = router_from_args(args)
             except ValueError as error:
                 print(json.dumps({"active": False, "error": str(error)}, ensure_ascii=False))
                 return 2
+        if args.command == "act":
+            result = ConversationService(router, alex).act(
+                args.intention,
+                data_classification=DataClassification(args.classification),
+            )
+            print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0 if result.status in {ConversationStatus.COMPLETED, ConversationStatus.AWAITING_APPROVAL} else 1
         if args.command == "ai-status":
             if router.provider is None:
                 print(json.dumps({"active": False, "status": "offline", "message": "Síntesis por IA no activa."}, ensure_ascii=False))

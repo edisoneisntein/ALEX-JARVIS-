@@ -61,6 +61,13 @@ class CoordinatorTests(unittest.TestCase):
         result = CoordinatorRole(ModelRouter(StubProvider(json.dumps(unknown)))).propose("formatea")
         self.assertFalse(result.active)
 
+    def test_semantically_invalid_action_is_rejected_before_execution(self) -> None:
+        malformed = {"kind": "file.create", "parameters": {"dest": "nota.txt"}}
+        result = CoordinatorRole(ModelRouter(StubProvider(json.dumps(malformed)))).propose("crea")
+        self.assertFalse(result.active)
+        self.assertIsNone(result.action)
+        self.assertIn("parameters.path", result.error)
+
     def test_offline_returns_no_action(self) -> None:
         result = CoordinatorRole(ModelRouter.offline()).propose("haz algo")
         self.assertFalse(result.active)

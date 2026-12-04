@@ -37,6 +37,9 @@ class CoordinatorRole:
             "Devuelve exclusivamente un objeto JSON con estas claves: "
             "kind (file.create|file.overwrite|file.read|command.run), "
             "parameters (objeto), description (texto opcional), destination (texto o null). "
+            "Para file.create/file.overwrite usa parameters={\"path\":\"nombre.txt\",\"content\":\"contenido\"}; "
+            "para file.read usa parameters={\"path\":\"nombre.txt\"}; "
+            "para command.run usa parameters={\"tool_id\":\"id_del_catalogo\",\"args\":[],\"cwd\":\".\"}. "
             "No ejecutes nada. No añadas claves ni explicaciones. Intención:\n" + intention
         )
         response = self.router.route(
@@ -77,6 +80,7 @@ class CoordinatorRole:
         parameters = value["parameters"]
         if not isinstance(parameters, dict):
             raise ValueError("parameters debe ser un objeto.")
+        CoordinatorRole._validate_parameters(kind, parameters)
         description = value.get("description", "Propuesta del coordinador")
         destination = value.get("destination")
         if not isinstance(description, str) or not description.strip():
@@ -91,6 +95,26 @@ class CoordinatorRole:
             data_classification=classification,
             reversible=kind != ActionKind.IRREVERSIBLE,
         )
+
+    @staticmethod
+    def _validate_parameters(kind: ActionKind, parameters: dict[str, Any]) -> None:
+        if kind in {ActionKind.CREATE_FILE, ActionKind.OVERWRITE_FILE}:
+            if not isinstance(parameters.get("path"), str) or not parameters["path"].strip():
+                raise ValueError("file.create/overwrite requiere parameters.path.")
+            if not isinstance(parameters.get("content"), str):
+                raise ValueError("file.create/overwrite requiere parameters.content textual.")
+        elif kind == ActionKind.READ_FILE:
+            if not isinstance(parameters.get("path"), str) or not parameters["path"].strip():
+                raise ValueError("file.read requiere parameters.path.")
+        elif kind == ActionKind.RUN_COMMAND:
+            if not isinstance(parameters.get("tool_id"), str) or not parameters["tool_id"].strip():
+                raise ValueError("command.run requiere parameters.tool_id.")
+            args = parameters.get("args", [])
+            if not isinstance(args, (list, tuple)) or any(not isinstance(arg, str) for arg in args):
+                raise ValueError("command.run.args debe ser una lista de textos.")
+            cwd = parameters.get("cwd", ".")
+            if not isinstance(cwd, str) or not cwd.strip():
+                raise ValueError("command.run.cwd debe ser textual.")
 
 
 @dataclass(frozen=True, slots=True)

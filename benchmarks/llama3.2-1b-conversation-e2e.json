@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-04",
+  "model": "llama3.2:1b",
+  "provider": "ollama",
+  "flow": "intention -> proposal -> policy -> execution -> independent audit",
+  "request": "Crea un archivo llamado prueba-alex.txt con el contenido exacto HOLA_ALEX",
+  "result_status": "completed",
+  "proposal": {
+    "kind": "file.create",
+    "parameters": {
+      "path": "prueba-alex.txt",
+      "content": "HOLA_ALEX"
+    }
+  },
+  "file_readback": "HOLA_ALEX",
+  "sha256": "580879bea7fe92df61cc9172fdb5b11d53ee13a883a74a043a5d7883db0c7fb7",
+  "audit_accepted": true,
+  "metrics": {
+    "total_ms": 8096,
+    "ttft_ms": 3035,
+    "tokens": 79,
+    "tokens_per_second": 15.54937823153969
+  },
+  "model_verification": "not_verified",
+  "notes": [
+    "El flujo quedó verificado; la calidad general y estabilidad del modelo no quedan certificadas.",
+    "Un intento anterior con esquema ambiguo fue bloqueado correctamente por usar dest y omitir content."
+  ]
+}

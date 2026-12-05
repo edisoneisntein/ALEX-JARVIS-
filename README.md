@@ -27,6 +27,8 @@ Asistente personal **local primero, gratuito por defecto y supervisado por una p
 - `ConversationService`: intención → propuesta → política → aprobación → ejecución → auditoría → respuesta, disponible con `act`.
 - Memoria conversacional opcional con `--use-memory`, filtros de sensibilidad/consentimiento y recuerdos marcados como no confiables.
 - CLI offline `remember`, `recall`, `correct`, `forget`, `memories` y `memory-export`.
+- Backups SQLite consistentes, manifiesto SHA-256, verificación y restauración reversible.
+- Retención opt-in con preview y confirmación `--apply --yes`.
 - Pruebas automatizadas con `unittest`, sin dependencias externas.
 
 ### Todavía no implementado
@@ -99,6 +101,13 @@ PYTHONPATH=src python3 -m alex_jarvis.cli correct MEMORY_ID "El proyecto es A.L.
 PYTHONPATH=src python3 -m alex_jarvis.cli forget MEMORY_ID
 PYTHONPATH=src python3 -m alex_jarvis.cli act "Crea memoria.txt con el nombre del proyecto" --provider ollama --model llama3.2:1b --classification public --use-memory
 
+# Backup, verificación, restauración y retención
+PYTHONPATH=src python3 -m alex_jarvis.cli backup create
+PYTHONPATH=src python3 -m alex_jarvis.cli backup verify /ruta/al/backup
+PYTHONPATH=src python3 -m alex_jarvis.cli backup restore /ruta/al/backup --yes
+PYTHONPATH=src python3 -m alex_jarvis.cli retention
+PYTHONPATH=src python3 -m alex_jarvis.cli retention --apply --yes
+
 # Detener/reanudar; la parada persiste entre procesos
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . stop
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . resume
@@ -115,6 +124,8 @@ Los datos de ejecución se guardan en `.alex/`, ignorado por Git. No introduzcas
 - `docs/BENCHMARKS.md`: resultados reales y límites de verificación de modelos.
 - `docs/CONVERSATION_LOOP.md`: ciclo conversacional supervisado y evidencia real.
 - `docs/MEMORY_INTEGRATION.md`: memoria offline y contexto opcional para modelos.
+- `docs/RECOVERY_BACKUPS.md`: backup, restauración y retención.
+- `docs/ENVIRONMENT_WISHLIST.md`: capacidades deseadas y separación A.L.E.X./Open Browser.
 - `AGENTS.md`: reglas obligatorias para quien desarrolle el proyecto.
 
 ## Licencia

@@ -7,11 +7,13 @@ import json
 import os
 from pathlib import Path
 
+from .backup_service import BackupService
 from .contracts import Action, ActionKind, DataClassification, Task, TaskState
 from .conversation import ConversationService, ConversationStatus
 from .memory import MemoryKind
 from .memory_service import MemoryService
 from .orchestrator import Orchestrator
+from .retention import RetentionPolicy, RetentionService
 from .roles import CoordinatorRole
 from .router import ModelRouter, OllamaProvider, OpenAICompatibleProvider, RemoteConsent
 
@@ -131,6 +133,29 @@ def build_parser() -> argparse.ArgumentParser:
     memories.add_argument("--limit", type=int, default=50)
     export = sub.add_parser("memory-export")
     export.add_argument("--path")
+
+    backup = sub.add_parser("backup")
+    backup_sub = backup.add_subparsers(dest="backup_command", required=True)
+    create = backup_sub.add_parser("create")
+    create.add_argument("--destination")
+    verify = backup_sub.add_parser("verify")
+    verify.add_argument("backup_dir")
+    restore = backup_sub.add_parser("restore")
+    restore.add_argument("backup_dir")
+    restore.add_argument("--yes", action="store_true")
+
+    retention = sub.add_parser("retention")
+    retention.add_argument("--apply", action="store_true")
+    retention.add_argument("--yes", action="store_true")
+    for name, default in (
+        ("episodic-days", 30),
+        ("operational-days", 90),
+        ("tombstone-days", 30),
+        ("task-days", 90),
+        ("journal-days", 90),
+        ("checkpoint-days", 90),
+    ):
+        retention.add_argument(f"--{name}", type=int, default=default)
     return parser
 
 
@@ -173,6 +198,17 @@ def run_demo(alex: Orchestrator) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     workspace = Path(args.workspace).resolve()
+    if args.command == "backup" and args.backup_command == "restore":
+        if not args.yes:
+            print(json.dumps({"error": "Restaurar requiere --yes y no puede ejecutarse con ALEX abierto."}))
+            return 2
+        try:
+            report = BackupService(workspace / ".alex").restore_backup(args.backup_dir, overwrite=True)
+            print(json.dumps({"status": "restored", "restored_to": report.restored_to, "previous_data": report.previous_data}, ensure_ascii=False, indent=2))
+            return 0
+        except (ValueError, OSError) as error:
+            print(json.dumps({"error": str(error)}, ensure_ascii=False))
+            return 1
     alex = Orchestrator(workspace)
     try:
         if args.command in {"create", "overwrite"}:
@@ -270,6 +306,36 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "memory-export":
             result = MemoryService(alex.memory).export(args.path)
             print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "backup" and args.backup_command == "create":
+            destination = BackupService(alex.data_dir).create_backup(args.destination)
+            verification = BackupService.verify_backup(destination)
+            print(json.dumps({"status": "created", "backup_dir": str(destination), "valid": verification.valid}, ensure_ascii=False, indent=2))
+            return 0 if verification.valid else 1
+        if args.command == "backup" and args.backup_command == "verify":
+            verification = BackupService.verify_backup(args.backup_dir)
+            print(json.dumps({"valid": verification.valid, "errors": verification.errors}, ensure_ascii=False, indent=2))
+            return 0 if verification.valid else 1
+        if args.command == "retention":
+            if args.apply and not args.yes:
+                print(json.dumps({"error": "Aplicar retención requiere --yes; sin --apply solo se muestra preview."}))
+                return 2
+            policy = RetentionPolicy(
+                enabled=True,
+                episodic_days=args.episodic_days,
+                operational_days=args.operational_days,
+                tombstone_days=args.tombstone_days,
+                task_days=args.task_days,
+                journal_days=args.journal_days,
+                checkpoint_days=args.checkpoint_days,
+            )
+            report = RetentionService(
+                alex.memory,
+                alex.store,
+                alex.journal,
+                alex.data_dir,
+            ).apply(policy, dry_run=not args.apply)
+            print(json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
             return 0
         if args.command == "stop":
             alex.stop()

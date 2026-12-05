@@ -471,6 +471,32 @@ class MemoryStore:
             )
         return True
 
+    def purge_expired(self, kind: MemoryKind | str, cutoff: str, *, dry_run: bool = True) -> int:
+        """Marca como borradas memorias antiguas del tipo autorizado."""
+        self._ensure_open()
+        validated_kind = self._validate_kind(kind)
+        rows = self._connection.execute(
+            "SELECT id FROM memories WHERE kind = ? AND created_at < ? AND status != ?",
+            (validated_kind.value, cutoff, MemoryStatus.DELETED.value),
+        ).fetchall()
+        if not dry_run:
+            for row in rows:
+                self.delete(row[0])
+        return len(rows)
+
+    def purge_tombstones_before(self, cutoff: str, *, dry_run: bool = True) -> int:
+        self._ensure_open()
+        rows = self._connection.execute(
+            "SELECT id FROM memories WHERE status = ? AND updated_at < ?",
+            (MemoryStatus.DELETED.value, cutoff),
+        ).fetchall()
+        if not dry_run and rows:
+            self._connection.executemany(
+                "DELETE FROM memories WHERE id = ?", [(row[0],) for row in rows]
+            )
+            self._connection.commit()
+        return len(rows)
+
     def export(self, path: str | PathLike[str] | None = None) -> str:
         """Exporta todo el historial como JSON; los tombstones tienen content=null."""
         self._ensure_open()

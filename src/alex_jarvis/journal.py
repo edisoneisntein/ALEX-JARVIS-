@@ -56,6 +56,24 @@ class RunJournal:
                 os.fsync(handle.fileno())
         return record["id"]
 
+    def prune_before(self, cutoff: str, *, dry_run: bool = True) -> int:
+        """Compacta el journal conservando registros recientes; requiere opt-in."""
+        with self._lock:
+            records = self.read()
+            kept = [record for record in records if record["timestamp"] >= cutoff]
+            pruned = len(records) - len(kept)
+            if not dry_run and pruned:
+                temporary = self.path.with_suffix(".retention.tmp")
+                with temporary.open("w", encoding="utf-8") as handle:
+                    for record in kept:
+                        handle.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(temporary, self.path)
+        if not dry_run and pruned:
+            self.append(None, "retention.pruned", {"records": pruned})
+        return pruned
+
     def read(self, task_id: str | None = None) -> list[dict[str, Any]]:
         if not self.path.exists():
             return []

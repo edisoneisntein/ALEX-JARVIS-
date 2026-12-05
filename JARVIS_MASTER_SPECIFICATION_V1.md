@@ -254,6 +254,8 @@ src/alex_jarvis/
   router.py          # proveedores, consentimiento y modo offline
   roles.py           # Coordinador y Auditor lógicos
   conversation.py    # ciclo intención → acción → auditoría
+  backup_service.py  # backups, hashes y restauración reversible
+  retention.py       # retención opt-in con preview
   metrics.py         # RSS, TTFT, tokens/s y veredictos
   cli.py             # demo, control, comandos y propuestas IA
 tests/
@@ -277,7 +279,7 @@ Hardware, Python, SQLite/FTS5 y TTS nativo comprobados. FileVault documentado co
 
 **Implementada y verificada localmente:** acciones, tareas, política, aprobación/rechazo, archivos, verificación, journal, parada y recuperación.
 
-Evidencia actual: 106 pruebas `unittest` superadas, demo CLI y flujo real con `llama3.2:1b` que creó y verificó archivos, incluido uno usando memoria. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
+Evidencia actual: 113 pruebas `unittest` superadas, demo CLI, flujo real con memoria y backup/restauración reversible comprobados. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
 
 ### Fase 2 — Memoria persistente
 
@@ -285,7 +287,7 @@ Evidencia actual: 106 pruebas `unittest` superadas, demo CLI y flujo real con `l
 
 ### Fase 3 — Seguridad ampliada
 
-Sandbox de lectura, bloqueo de red y cancelación de procesos implementados para el catálogo inicial. Pendientes: integridad de auditoría, recuperación de backups y controles ampliados antes de herramientas de escritura o red.
+Sandbox de lectura, bloqueo de red, cancelación de procesos y backup/restauración implementados. Pendientes: firma/cifrado de evidencias y controles ampliados antes de herramientas de escritura o red.
 
 ### Fase 4 — Herramientas
 
@@ -337,6 +339,9 @@ La suite debe incluir y conservar pruebas de:
 22. Memoria excluida por defecto y recuperación solo con consentimiento.
 23. Filtro remoto de `LOCAL_ONLY`/`SECRET` y elevación de clasificación del contexto.
 24. Flujo real con modelo recuperando un recuerdo y verificándolo en disco.
+25. Backup consistente, verificación por hash y restauración reversible.
+26. Corrupción detectada y restauración sin confirmación bloqueada.
+27. Retención con preview, aplicación explícita y tareas pendientes intactas.
 
 Antes de herramientas externas se añadirán: SSRF/egress, restauración de backup y restauración tras fallo a mitad de escritura.
 
@@ -360,7 +365,7 @@ Antes de herramientas externas se añadirán: SSRF/egress, restauración de back
 - La aprobación se conserva en memoria durante la operación de decisión; las tareas pendientes sí persisten.
 - La parada cancela grupos del `CommandRunner`; no existe aún integración con otros procesos externos.
 - El sandbox está verificado en macOS Ventura; en sistemas sin soporte, las herramientas que lo requieren se deniegan.
-- El journal no es inmutable y la base no está cifrada.
+- El journal no es inmutable; backups y bases no están cifrados ni firmados digitalmente.
 - La memoria no tiene autenticación, embeddings ni borrado forense garantizado.
 - Hay smoke de `llama3.2:1b` con RSS, TTFT y tokens/s, pero no prueba prolongada de estabilidad ni verificación de calidad general; voz continua sin medir.
 

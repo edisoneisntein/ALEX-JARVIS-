@@ -80,6 +80,23 @@ class TaskStore:
                 recovered.append(task)
         return recovered
 
+    def purge_terminal_before(self, cutoff: str, *, dry_run: bool = True) -> int:
+        terminal = {
+            TaskState.SUCCEEDED.value,
+            TaskState.FAILED.value,
+            TaskState.BLOCKED.value,
+            TaskState.CANCELLED.value,
+        }
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, state FROM tasks WHERE updated_at < ?", (cutoff,)
+            ).fetchall()
+            ids = [row[0] for row in rows if row[1] in terminal]
+            if not dry_run and ids:
+                self._db.executemany("DELETE FROM tasks WHERE id = ?", [(task_id,) for task_id in ids])
+                self._db.commit()
+        return len(ids)
+
     def set_meta(self, key: str, value: str) -> None:
         with self._lock, self._db:
             self._db.execute(

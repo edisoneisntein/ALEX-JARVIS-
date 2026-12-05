@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .contracts import Action, ActionKind, Decision, Task, TaskState
 from .journal import RunJournal
+from .memory import MemoryStore
 from .policy import ApprovalLedger, PolicyEngine
 from .task_store import TaskStore
 from .tools.commands.runner import CommandRunner
@@ -28,6 +29,7 @@ class Orchestrator:
         self.data_dir = Path(data_dir) if data_dir else self.workspace_root / ".alex"
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.store = TaskStore(self.data_dir / "tasks.sqlite")
+        self.memory = MemoryStore(self.data_dir / "memory.sqlite")
         self.journal = RunJournal(self.data_dir / "journal.jsonl")
         self.policy = policy or PolicyEngine()
         self.approvals = approvals or ApprovalLedger()
@@ -198,4 +200,5 @@ class Orchestrator:
             self.journal.append(None, "control.resumed")
 
     def close(self) -> None:
+        self.memory.close()
         self.store.close()

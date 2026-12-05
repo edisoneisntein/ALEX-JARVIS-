@@ -25,6 +25,8 @@ Asistente personal **local primero, gratuito por defecto y supervisado por una p
 - Benchmarks con RSS, TTFT y tokens/s; la estabilidad prolongada nunca se presupone.
 - CLI `ai-status` y `propose`, sin ejecución automática de propuestas.
 - `ConversationService`: intención → propuesta → política → aprobación → ejecución → auditoría → respuesta, disponible con `act`.
+- Memoria conversacional opcional con `--use-memory`, filtros de sensibilidad/consentimiento y recuerdos marcados como no confiables.
+- CLI offline `remember`, `recall`, `correct`, `forget`, `memories` y `memory-export`.
 - Pruebas automatizadas con `unittest`, sin dependencias externas.
 
 ### Todavía no implementado
@@ -90,6 +92,13 @@ PYTHONPATH=src python3 -m alex_jarvis.cli act "Crea nota.txt con contenido HOLA"
 PYTHONPATH=src python3 -m alex_jarvis.cli approve TASK_ID
 PYTHONPATH=src python3 -m alex_jarvis.cli reject TASK_ID
 
+# Memoria offline y recuperación opcional en act
+PYTHONPATH=src python3 -m alex_jarvis.cli remember "El proyecto es ALEX" --kind semantic --sensitivity public
+PYTHONPATH=src python3 -m alex_jarvis.cli recall "proyecto"
+PYTHONPATH=src python3 -m alex_jarvis.cli correct MEMORY_ID "El proyecto es A.L.E.X."
+PYTHONPATH=src python3 -m alex_jarvis.cli forget MEMORY_ID
+PYTHONPATH=src python3 -m alex_jarvis.cli act "Crea memoria.txt con el nombre del proyecto" --provider ollama --model llama3.2:1b --classification public --use-memory
+
 # Detener/reanudar; la parada persiste entre procesos
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . stop
 PYTHONPATH=src python3 -m alex_jarvis.cli --workspace . resume
@@ -105,6 +114,7 @@ Los datos de ejecución se guardan en `.alex/`, ignorado por Git. No introduzcas
 - `docs/MODEL_ROUTER_SPEC.md`: router, privacidad, roles y protocolo de medición.
 - `docs/BENCHMARKS.md`: resultados reales y límites de verificación de modelos.
 - `docs/CONVERSATION_LOOP.md`: ciclo conversacional supervisado y evidencia real.
+- `docs/MEMORY_INTEGRATION.md`: memoria offline y contexto opcional para modelos.
 - `AGENTS.md`: reglas obligatorias para quien desarrolle el proyecto.
 
 ## Licencia

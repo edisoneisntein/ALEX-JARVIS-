@@ -36,6 +36,17 @@ Datos estructurados: `benchmarks/llama3.2-1b-smoke.json`.
 
 Un intento anterior con esquema ambiguo fue bloqueado correctamente por usar `dest` y omitir `content`; se reforzó la validación semántica. El flujo está verificado, pero el modelo sigue `NOT_VERIFIED` para calidad general y estabilidad prolongada.
 
+## Memoria recuperada en ejecución real — 2026-12-05
+
+Se guardó `El nombre del proyecto es ALEX` y se activó `--use-memory`. El modelo generó un archivo cuyo contenido es exactamente `ALEX`, confirmado por lectura directa y auditoría.
+
+- Un recuerdo usado; cero excluidos.
+- TTFT: 31.186 ms; total: 39.809 ms.
+- 63 tokens a 7,40 tokens/s.
+- Evidencia: `benchmarks/llama3.2-1b-memory-e2e.json`.
+
+El flujo demuestra recuperación de memoria, no calidad general ni estabilidad prolongada.
+
 ## Pendiente para cambiar de estado
 
 - Observación de al menos 300 segundos con el sistema operativo usable y sin swapping que degrade la sesión.

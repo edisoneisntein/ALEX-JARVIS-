@@ -9,6 +9,8 @@ from pathlib import Path
 
 from .contracts import Action, ActionKind, DataClassification, Task, TaskState
 from .conversation import ConversationService, ConversationStatus
+from .memory import MemoryKind
+from .memory_service import MemoryService
 from .orchestrator import Orchestrator
 from .roles import CoordinatorRole
 from .router import ModelRouter, OllamaProvider, OpenAICompatibleProvider, RemoteConsent
@@ -105,7 +107,30 @@ def build_parser() -> argparse.ArgumentParser:
     add_model_options(propose)
     act = sub.add_parser("act", help="Proponer, autorizar, ejecutar y auditar una acción.")
     act.add_argument("intention")
+    act.add_argument("--use-memory", action="store_true")
     add_model_options(act)
+
+    remember = sub.add_parser("remember")
+    remember.add_argument("content")
+    remember.add_argument("--kind", choices=tuple(item.value for item in MemoryKind), default=MemoryKind.EPISODIC.value)
+    remember.add_argument(
+        "--sensitivity",
+        choices=tuple(item.value for item in DataClassification),
+        default=DataClassification.LOCAL_ONLY.value,
+    )
+    remember.add_argument("--confidence", type=float, default=0.7)
+    recall = sub.add_parser("recall")
+    recall.add_argument("query")
+    recall.add_argument("--limit", type=int, default=5)
+    correct = sub.add_parser("correct")
+    correct.add_argument("memory_id")
+    correct.add_argument("content")
+    forget = sub.add_parser("forget")
+    forget.add_argument("memory_id")
+    memories = sub.add_parser("memories")
+    memories.add_argument("--limit", type=int, default=50)
+    export = sub.add_parser("memory-export")
+    export.add_argument("--path")
     return parser
 
 
@@ -186,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
             result = ConversationService(router, alex).act(
                 args.intention,
                 data_classification=DataClassification(args.classification),
+                use_memory=args.use_memory,
             )
             print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
             return 0 if result.status in {ConversationStatus.COMPLETED, ConversationStatus.AWAITING_APPROVAL} else 1
@@ -216,6 +242,35 @@ def main(argv: list[str] | None = None) -> int:
             }
             print(json.dumps(payload, ensure_ascii=False, indent=2))
             return 0 if result.active else 1
+        if args.command == "remember":
+            result = MemoryService(alex.memory).remember(
+                args.content,
+                kind=MemoryKind(args.kind),
+                sensitivity=DataClassification(args.sensitivity),
+                confidence=args.confidence,
+            )
+            print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "recall":
+            result = MemoryService(alex.memory).recall(args.query, limit=args.limit)
+            print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "correct":
+            result = MemoryService(alex.memory).correct(args.memory_id, args.content)
+            print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "forget":
+            result = MemoryService(alex.memory).forget(args.memory_id)
+            print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0 if result.status == "deleted" else 1
+        if args.command == "memories":
+            result = MemoryService(alex.memory).list(limit=args.limit)
+            print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "memory-export":
+            result = MemoryService(alex.memory).export(args.path)
+            print(json.dumps(result.to_public_dict(), ensure_ascii=False, indent=2))
+            return 0
         if args.command == "stop":
             alex.stop()
             print("ALEX detenido: nuevas acciones bloqueadas.")
@@ -226,6 +281,9 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "demo":
             return run_demo(alex)
+        return 2
+    except (ValueError, KeyError) as error:
+        print(json.dumps({"error": str(error)}, ensure_ascii=False))
         return 2
     finally:
         alex.close()

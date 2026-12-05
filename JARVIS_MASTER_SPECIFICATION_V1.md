@@ -245,6 +245,7 @@ src/alex_jarvis/
   contracts.py       # acciones, estados y clasificaciones
   policy.py          # autonomía y aprobaciones
   memory.py          # memoria SQLite/FTS5
+  memory_service.py  # recuerdos y contexto con consentimiento
   task_store.py      # tareas y parada persistente
   journal.py         # evidencia JSONL redactada
   orchestrator.py    # ciclo supervisado
@@ -276,11 +277,11 @@ Hardware, Python, SQLite/FTS5 y TTS nativo comprobados. FileVault documentado co
 
 **Implementada y verificada localmente:** acciones, tareas, política, aprobación/rechazo, archivos, verificación, journal, parada y recuperación.
 
-Evidencia actual: 98 pruebas `unittest` superadas, demo CLI y flujo real con `llama3.2:1b` que creó y verificó `prueba-alex.txt`. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
+Evidencia actual: 106 pruebas `unittest` superadas, demo CLI y flujo real con `llama3.2:1b` que creó y verificó archivos, incluido uno usando memoria. La revisión directa corrigió el bloqueo de salidas externas para `SECRET` y `LOCAL_ONLY`; quedan límites abiertos antes de declarar la fase operativa.
 
 ### Fase 2 — Memoria persistente
 
-**Implementada y verificada a nivel de API:** cinco tipos, procedencia, corrección, búsqueda, exportación y borrado. Pendiente: integración con el orquestador y políticas de retención/cifrado.
+**Implementada e integrada:** cinco tipos, procedencia, corrección, búsqueda, exportación, borrado y comandos offline. `act` puede recuperar recuerdos con consentimiento explícito. Pendiente: retención automática, cifrado y control de acceso real.
 
 ### Fase 3 — Seguridad ampliada
 
@@ -332,6 +333,10 @@ La suite debe incluir y conservar pruebas de:
 18. Ciclo `act` completo: creación verificada, aprobación/rechazo y auditoría.
 19. Propuesta semánticamente inválida o traversal bloqueada antes de ejecutar.
 20. Manipulación del archivo detectada por el Auditor.
+21. Recordar, recuperar, corregir y olvidar offline con persistencia.
+22. Memoria excluida por defecto y recuperación solo con consentimiento.
+23. Filtro remoto de `LOCAL_ONLY`/`SECRET` y elevación de clasificación del contexto.
+24. Flujo real con modelo recuperando un recuerdo y verificándolo en disco.
 
 Antes de herramientas externas se añadirán: SSRF/egress, restauración de backup y restauración tras fallo a mitad de escritura.
 
@@ -349,7 +354,7 @@ Antes de herramientas externas se añadirán: SSRF/egress, restauración de back
 
 ## 15. Límites actuales explícitos
 
-- `act` cierra un ciclo one-shot, pero no hay memoria conversacional multi-turno ni respuesta generada posterior a la auditoría.
+- `act` cierra un ciclo one-shot con recuperación opcional de memoria, pero no hay memoria conversacional multi-turno ni respuesta generada posterior a la auditoría.
 - No hay API ni interfaz gráfica.
 - No hay herramientas de red, borrado de archivos, shell arbitraria o control de aplicaciones; solo el catálogo de lectura documentado.
 - La aprobación se conserva en memoria durante la operación de decisión; las tareas pendientes sí persisten.

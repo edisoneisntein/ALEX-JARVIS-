@@ -7,6 +7,7 @@ from enum import Enum
 from typing import Any
 
 from .contracts import Action, ActionKind, DataClassification, Task, TaskState
+from .memory_service import MemoryService, stricter_classification
 from .orchestrator import Orchestrator
 from .roles import AuditReport, AuditorRole, CoordinatorRole
 from .router import ModelRouter
@@ -30,6 +31,7 @@ class ConversationResult:
     task: Task | None = None
     audit: AuditReport | None = None
     model_response: dict[str, Any] | None = None
+    memory: dict[str, Any] | None = None
 
     def to_public_dict(self) -> dict[str, Any]:
         return {
@@ -48,6 +50,7 @@ class ConversationResult:
                 "evidence": self.audit.evidence,
             } if self.audit else None,
             "model_response": self.model_response,
+            "memory": self.memory,
             "task_created": self.task is not None,
             "verified": self.audit.accepted if self.audit else False,
         }
@@ -59,16 +62,31 @@ class ConversationService:
         self.orchestrator = orchestrator
         self.coordinator = CoordinatorRole(router)
         self.auditor = AuditorRole()
+        self.memory = MemoryService(orchestrator.memory)
 
     def act(
         self,
         intention: str,
         *,
         data_classification: DataClassification = DataClassification.LOCAL_ONLY,
+        use_memory: bool = False,
+        memory_query: str | None = None,
     ) -> ConversationResult:
+        effective_classification = data_classification
+        memory_metadata = None
+        enriched_intention = intention
+        if use_memory:
+            context = self.memory.context_for_model(memory_query or intention, self.router)
+            memory_metadata = context.metadata()
+            if context.records:
+                enriched_intention += context.prompt()
+                effective_classification = stricter_classification(
+                    effective_classification,
+                    context.required_classification,
+                )
         proposal = self.coordinator.propose(
-            intention,
-            data_classification=data_classification,
+            enriched_intention,
+            data_classification=effective_classification,
         )
         model_response = proposal.response.to_public_dict() if proposal.response else None
         if not proposal.active or proposal.action is None:
@@ -76,6 +94,7 @@ class ConversationService:
                 ConversationStatus.INACTIVE,
                 proposal.error or "No se pudo construir una acción válida.",
                 model_response=model_response,
+                memory=memory_metadata,
             )
         self.orchestrator.journal.append(
             None,
@@ -86,7 +105,7 @@ class ConversationService:
             },
         )
         task = self.orchestrator.submit(proposal.action)
-        return self._after_task(task, model_response)
+        return self._after_task(task, model_response, memory_metadata)
 
     def decide(self, task_id: str, decision: str) -> ConversationResult:
         task = self.orchestrator.decide(task_id, decision)
@@ -104,6 +123,7 @@ class ConversationService:
         self,
         task: Task,
         model_response: dict[str, Any] | None = None,
+        memory: dict[str, Any] | None = None,
     ) -> ConversationResult:
         if task.state == TaskState.SUCCEEDED:
             audit = self.audit_task(task)
@@ -123,6 +143,7 @@ class ConversationService:
                     task,
                     audit,
                     model_response,
+                    memory,
                 )
             self.orchestrator.journal.append(
                 task.id,
@@ -136,6 +157,7 @@ class ConversationService:
                 task,
                 audit,
                 model_response,
+                memory,
             )
         if task.state == TaskState.AWAITING_APPROVAL:
             return ConversationResult(
@@ -144,6 +166,7 @@ class ConversationService:
                 task.action,
                 task,
                 model_response=model_response,
+                memory=memory,
             )
         if task.state == TaskState.BLOCKED:
             return ConversationResult(
@@ -152,6 +175,7 @@ class ConversationService:
                 task.action,
                 task,
                 model_response=model_response,
+                memory=memory,
             )
         if task.state == TaskState.CANCELLED:
             return ConversationResult(
@@ -160,6 +184,7 @@ class ConversationService:
                 task.action,
                 task,
                 model_response=model_response,
+                memory=memory,
             )
         return ConversationResult(
             ConversationStatus.FAILED,
@@ -167,4 +192,5 @@ class ConversationService:
             task.action,
             task,
             model_response=model_response,
+            memory=memory,
         )
